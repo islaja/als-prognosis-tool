@@ -13,7 +13,7 @@ This repository follows a Dockerfile-based distribution, ensuring that the compu
 
 The preprocessing pipeline, the control dataset used for normalization,
 and the trained SuStaIn model implemented in this tool are based on the
-methodology described in [Lajoie et al., 2025a](https://doi.org/10.64898/2025.12.02.25341482).
+methodology described in [Lajoie et al., 2026](https://doi.org/10.1162/IMAG.a.1264).
 
 
 > *Please refer to the article and its supplementary information for
@@ -22,7 +22,7 @@ methodology described in [Lajoie et al., 2025a](https://doi.org/10.64898/2025.12
 
 This model was created using the [pySuStaIn framework](https://github.com/ucl-pond/pySuStaIn) based on the Subtype and Stage Inference algorithm ([Young et al., 2018](https://doi.org/10.1038/s41467-018-05892-0)). It was trained on regional deformation-based morphometry (DBM) w-scores from 14 anatomical regions selected to reflect the Brettschneider pTDP-43 staging scheme ([Brettschneider et al., 2013](https://doi.org/10.1002/ana.23937)) and established ALS imaging literature. These key regions include the motor and premotor cortices, the corticospinal tract and brainstem, fronto-parietal association cortices, basal ganglia, and medial temporal structures.
 
-The survival prognosis is estimated using a Cox-net regularized regression. This model integrates the SuStaIn subtype/stage interaction with the individual's Disease Progression Rate (DPR) to project survival probability over time. The methodology to train the survival model and obtain the Individual Survival Distributions (ISDs) is described in [Lajoie et al., 2025b](https://doi.org/10.1002/ana.27196).
+The survival prognosis is estimated using a Cox-net regularized regression. This model integrates the SuStaIn subtype/stage interaction with the individual's Disease Progression Rate (DPR) to project survival probability over time. The methodology to train the survival model and obtain the Individual Survival Distributions (ISDs) is described in [Lajoie et al., 2025](https://doi.org/10.1002/ana.27196).
 
 ------------------------------------------------------------------------
 
@@ -160,16 +160,16 @@ The tool adapts its workflow based on your provided input_type. If you provide D
 
 3.  **W-Scoring:** These regional values are converted into w-scores
     (z-scores adjusted for age, sex, and scanner) based on the normative
-    control dataset described in [Lajoie et al., 2025a](https://doi.org/10.64898/2025.12.02.25341482).
+    control dataset described in [Lajoie et al., 2026](https://doi.org/10.1162/IMAG.a.1264).
 
 4.  **SuStaIn Inferences:** The 14 selected regional w-scores
     are input into the pre-trained SuStaIn model to determine the 
-    disease subtype and stage ([Lajoie et al., 2025a](https://doi.org/10.64898/2025.12.02.25341482)). 
+    disease subtype and stage ([Lajoie et al., 2026](https://doi.org/10.1162/IMAG.a.1264)). 
 
 5. **Survival Prediction:** If a Disease Progression Rate (DPR) is provided
-    (or computed from symptom duration and ALSFRS-R scores), the tool utilizes a Cox-net regularized regression. Following the methodology established in [Lajoie et al., 2025b](https://doi.org/10.1002/ana.27196), the model integrates the DPR with the SuStaIn subtype × stage interaction to estimate Individual Survival Distributions (ISDs) and median survival times. 
+    (or computed from symptom duration and ALSFRS-R scores), the tool utilizes a Cox-net regularized regression. Following the methodology established in [Lajoie et al., 2025](https://doi.org/10.1002/ana.27196), the model integrates the DPR with the SuStaIn subtype × stage interaction to estimate Individual Survival Distributions (ISDs) and median survival times. 
 
-    **Technical Note on Performance:** Internal cross-validation indicates that this optimized feature set (DPR + subtype × stage interaction) yields a higher C-index than the clinical + DBM feature combination reported in Lajoie et al., 2025b. These performance gains were verified using a nested cross-validation framework to prevent data leakage during the SuStaIn subtyping and stage inference process.
+    **Technical Note on Performance:** Internal cross-validation indicates that this optimized feature set (DPR + subtype × stage interaction) yields a higher C-index than the clinical + DBM feature combination reported in Lajoie et al., 2025. These performance gains were verified using a nested cross-validation framework to prevent data leakage during the SuStaIn subtyping and stage inference process.
     
 While these stages are running, the tool organizes the generated data into a structured output directory for analysis.
 
@@ -198,7 +198,7 @@ For each subject in your cohort, the pipeline generates a dedicated subfolder co
 
 * 🚩 **[`results_summary.csv`](./examples/outputs/results_summary.csv)**: **Main Cohort Summary.** Aggregates final inferences for all participants, including:
     * **Median Survival Time:** Estimated time (months) to 50% survival probability mark.
-    * **SuStaIn Subtype & Stage:** Predicted disease trajectory (0 for normal-appearing, subtypes 1,2 or 3) and current progression point (Stages 0-14).
+    * **SuStaIn Subtype & Stage:** Predicted disease trajectory (0 for normal-appearing, subtypes 1,2 or 3) and current progression point (Stages 0-28).
     * **Subtype Probabilities:** Specific confidence scores for each possible disease subtype.
 
     <div style="overflow-x: auto; white-space: nowrap; border: 1px solid #ddd; border-radius: 4px; padding: 0px; margin: 5px 0; font-size: 0.85em;">
