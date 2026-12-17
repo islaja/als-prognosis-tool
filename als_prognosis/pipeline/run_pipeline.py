@@ -617,6 +617,29 @@ def make_survival_predict_step(step_cfg: Dict):
     return step
 
 
+def resolve_input_path(raw_path: str, input_dir: Optional[Path] = None) -> Path:
+    """
+    Resolve the `path` value of a manifest row to an absolute path.
+
+    - Absolute paths are used as is.
+    - Relative paths are first looked up next to the manifest CSV (`input_dir`).
+      If the file is not found there, falls back to the current working
+      directory (previous behaviour).
+
+    Args:
+        raw_path (str): Value of the `path` column.
+        input_dir (Path, optional): Folder containing the manifest CSV.
+
+    Returns:
+        Path: Resolved path (it may not exist).
+    """
+    path = Path(raw_path.strip())
+    if path.is_absolute() or input_dir is None:
+        return path.resolve()
+    candidate = (input_dir / path).resolve()
+    return candidate if candidate.exists() else path.resolve()
+
+
 def run_for_row(
         *,
         steps: list,
@@ -629,6 +652,7 @@ def run_for_row(
         input_type: str,
         pelican_path: Path,
         pelican_cfg: Optional[PelicanConfig] = None,
+        input_dir: Optional[Path] = None,
     ) -> Optional[Dict]:
     """
     Run the full processing pipeline for a single subject row.
@@ -642,6 +666,7 @@ def run_for_row(
         resources (Dict): Resources loaded from config
         root_dir (Path): Project root directory
         input_type (str): Type of input (features, DBM maps, T1)
+        input_dir (Path, optional): Folder of the manifest CSV, used to resolve relative `path` values
 
     Returns:
         Dict: Prediction result for this subject
@@ -653,7 +678,7 @@ def run_for_row(
 
     logger.info(f"\n--- Starting Pipeline for Subject: {row[COLUMN_MAPPING['id']]} {row[COLUMN_MAPPING['visit']]} ---")
 
-    input_path = Path(row[COLUMN_MAPPING["path"]].strip()).resolve()  
+    input_path = resolve_input_path(row[COLUMN_MAPPING["path"]], input_dir)
 
     if not input_path.exists():
         logger.error(f"\n   ❌ Input file not found: {input_path}")
@@ -826,6 +851,7 @@ def run_batch(
             input_type=input_type,
             pelican_path=pelican_path,
             pelican_cfg=pelican_cfg,
+            input_dir=Path(input_csv).resolve().parent,
             )
         
         # Only add to results if the pipeline actually finished

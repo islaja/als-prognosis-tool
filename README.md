@@ -73,7 +73,7 @@ Your CSV must contain these mandatory columns:
 | dpr (optional) | Disease Progression Rate. If provided, it will be used directly for survival prediction. |
 | symptom_duration_months (optional) | Symptom duration in months at the time of the ALSFRS assessment or MRI scan. Used to compute DPR if `dpr` is not provided. |
 | alsfrs_total (optional) | Total ALSFRS score. Used together with `symptom_duration_months` to compute DPR if `dpr` is not provided: `(48 - alsfrs_total) / symptom_duration_months`. |
-| path | File path to the subject's T1w or DBM map (`.nii`, `.nii.gz` or `.mnc`), relative to the `INPUT_DIR` folder. |
+| path | File path to the subject's T1w or DBM map (`.nii`, `.nii.gz` or `.mnc`), relative to the folder containing your manifest CSV (the `INPUT_DIR` folder). |
 
 **Notes:** 
 
@@ -189,7 +189,7 @@ For each subject in your cohort, the pipeline generates a dedicated subfolder co
     ├── roi_means_*.csv                     # 📄 Atlas-specific raw DBM averages
     ├── roi_means_all_atlas.csv             # 📄 All atlas raw DBM averages
     ├── roi_wscores_all_atlas.csv           # 📄 All atlas DBM w-scores averages
-    ├── prognosis.png.                      # 📉 Individual predicted Survival Distribution (ISD) curve
+    ├── prognosis.png                       # 📉 Individual predicted Survival Distribution (ISD) curve
     ├── predicted_survival_curve.csv        # 📄 Survival probability at each time point
     └── pelican_outputs/                    # 📂 Pelican log and intermediates (omitted in example)
 ```
