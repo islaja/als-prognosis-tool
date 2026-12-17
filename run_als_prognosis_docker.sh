@@ -72,7 +72,23 @@ echo "Input:  $INPUT_DIR/$INPUT_FILE"
 echo "Output: $OUTPUT_DIR/$OUT_SUBDIR"
 echo "------------------------------------------------"
 
-$PREFIX docker run --rm --platform linux/amd64 \
+CONTAINER_NAME="als-prognosis-run-$$"
+
+# On Ctrl+C (or termination), stop the container so no processing keeps running
+# in the background, then report that the run did NOT finish.
+on_interrupt() {
+  echo ""
+  echo "⚠️  Interrupted by user. Stopping the container (this can take a few seconds)..."
+  docker stop -t 10 "$CONTAINER_NAME" > /dev/null 2>&1
+  wait "$DOCKER_PID" 2>/dev/null
+  echo "------------------------------------------------"
+  echo "❌ Process interrupted. Results are incomplete."
+  exit 130
+}
+trap on_interrupt INT TERM
+
+# Run in the background and wait, so the trap above reacts immediately to Ctrl+C
+$PREFIX docker run --rm --init --name "$CONTAINER_NAME" --platform linux/amd64 \
   -u $(id -u):$(id -g) \
   -v "$INPUT_DIR":/app/data \
   -v "$OUTPUT_DIR":/app/output_folder \
@@ -82,8 +98,16 @@ $PREFIX docker run --rm --platform linux/amd64 \
   --input_filepath "/app/data/$INPUT_FILE" \
   --input_type "$INPUT_TYPE" \
   --outdir "/app/output_folder/$OUT_SUBDIR" "$@" \
-  --pelican_path "/data/pelican"
-
+  --pelican_path "/data/pelican" &
+DOCKER_PID=$!
+wait "$DOCKER_PID"
+STATUS=$?
+trap - INT TERM
 
 echo "------------------------------------------------"
-echo "✅ Process Finished."
+if [ "$STATUS" -eq 0 ]; then
+  echo "✅ Process Finished."
+else
+  echo "❌ Process failed or was stopped (exit code $STATUS). Results may be incomplete."
+  exit "$STATUS"
+fi

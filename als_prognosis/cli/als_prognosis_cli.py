@@ -41,6 +41,7 @@ import pandas as pd
 from als_prognosis.pipeline.run_pipeline import run_batch, load_descriptor
 
 import logging
+import signal
 import sys
 
 def setup_initial_logging():
@@ -89,7 +90,22 @@ def load_resources(root_dir: Path) -> Dict:
     with cfg_path.open() as f:
         return yaml.safe_load(f)
 
+def _raise_keyboard_interrupt(signum, frame):
+    """Treat SIGTERM (e.g. `docker stop`) like Ctrl+C so cleanup code runs."""
+    raise KeyboardInterrupt
+
+
 def main():
+    """Run the CLI, exiting cleanly (code 130) if interrupted by the user."""
+    signal.signal(signal.SIGTERM, _raise_keyboard_interrupt)
+    try:
+        _main()
+    except KeyboardInterrupt:
+        logging.getLogger(__name__).warning("\n⚠️  Interrupted by user. Processing stopped; results are incomplete.")
+        sys.exit(130)
+
+
+def _main():
     """
     Entry point for ALS SuStaIn CLI.
 

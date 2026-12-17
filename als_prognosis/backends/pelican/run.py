@@ -1,6 +1,8 @@
 # als_prognosis/backends/pelican/run.py
 
 from __future__ import annotations
+import os
+import signal
 import subprocess
 from pathlib import Path
 from typing import Optional, Union, List
@@ -14,6 +16,27 @@ logger = logging.getLogger(__name__)
 CURRENT_DIR = Path(__file__).resolve().parent
 # Locate the pelican.sh in the same directory
 PELICAN_SCRIPT_PATH = CURRENT_DIR / "PELICAN.sh"
+
+
+def _terminate_process_group(process: Optional[subprocess.Popen], timeout: int = 10) -> None:
+    """
+    Stop a running Pelican process and all the processes it started.
+
+    Pelican is launched in its own process group, so the whole group is
+    terminated (SIGTERM, then SIGKILL after `timeout` seconds).
+    """
+    if process is None or process.poll() is not None:
+        return
+    try:
+        pgid = os.getpgid(process.pid)
+        os.killpg(pgid, signal.SIGTERM)
+        try:
+            process.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            os.killpg(pgid, signal.SIGKILL)
+            process.wait()
+    except ProcessLookupError:
+        pass  # already gone
 
 
 def run_pelican(
@@ -99,6 +122,8 @@ def run_pelican(
         # Prepare to run pelican
         pelican_args = [str(processing_list_path), str(pelican_cfg.models_dir), str(output_dir)]
         command = ["bash", str(PELICAN_SCRIPT_PATH)] + pelican_args
+        process = None
+        pbar = None
         try:
             with open(log_file_path, "w") as log_file:
                 logger.info("     Running Pelican analysis")
@@ -113,6 +138,7 @@ def run_pelican(
                     stderr=subprocess.STDOUT,
                     text=True,            
                     bufsize=1,           
+                    start_new_session=True,  # own process group, so it can be stopped cleanly
                 )
                
                 # Read output and write it to the log output as it happens
@@ -143,7 +169,14 @@ def run_pelican(
             
             logger.info(f"     ✅ Pelican finished successfully")        
             
+        except KeyboardInterrupt:
+            logger.warning("     ⚠️ Interrupted: stopping Pelican...")
+            _terminate_process_group(process)
+            if pbar is not None:
+                pbar.close()
+            raise
         except Exception as e:
+            _terminate_process_group(process)
             logger.error(f"     🚨 Unexpected error launching Pelican: {str(e)}")
             raise
 

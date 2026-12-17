@@ -116,14 +116,18 @@ def _ensure_repertory(models_dir: Path, minc_tools_dir: Path, *, force: bool) ->
         return
     if models_dir.exists():
         shutil.rmtree(models_dir)
+    if minc_tools_dir.exists():
         shutil.rmtree(minc_tools_dir)
 
     label = "Pelican_repository"
     zip_path = models_dir.parent / f"{label}.zip"
 
-    _download_file(url=PELICAN_REPOSITORY_ZIP_URL, destination=zip_path, label=label)
-    _extract_zip(zip_path, models_dir.parent, label=label)
-    zip_path.unlink()
+    try:
+        _download_file(url=PELICAN_REPOSITORY_ZIP_URL, destination=zip_path, label=label)
+        _extract_zip(zip_path, models_dir.parent, label=label)
+    finally:
+        # Never keep a downloaded archive around (e.g. after an interruption)
+        zip_path.unlink(missing_ok=True)
 
     # Grant permission to executables in models and minc_tools_dir folder
     _grant_execution_permissions(models_dir)
@@ -144,22 +148,32 @@ def _download_file(*, url: str, destination: Path, label: str) -> None:
     # stream=True allows us to iterate over the chunks of the file
     response = requests.get(url, stream=True)
     response.raise_for_status()
+
+    # Download to a temporary '.part' file, renamed only when complete, so an
+    # interrupted download is never mistaken for a finished one.
+    part_path = destination.with_name(destination.name + ".part")
     
     # Get total file size from headers (fallback to 0 if not provided)
     total_size = int(response.headers.get('content-length', 0))
     block_size = 1024  # 1 Kibibyte
 
-    with open(destination, 'wb') as f:
-        with tqdm(
-            total=total_size, 
-            unit='iB', 
-            unit_scale=True, 
-            desc=f"📥 {label}",
-            leave=True
-        ) as pbar:
-            for data in response.iter_content(block_size):
-                f.write(data)
-                pbar.update(len(data))
+    try:
+        with open(part_path, 'wb') as f:
+            with tqdm(
+                total=total_size, 
+                unit='iB', 
+                unit_scale=True, 
+                desc=f"📥 {label}",
+                leave=True
+            ) as pbar:
+                for data in response.iter_content(block_size):
+                    f.write(data)
+                    pbar.update(len(data))
+        part_path.replace(destination)
+    except BaseException:
+        # Includes KeyboardInterrupt: remove the incomplete file, then re-raise
+        part_path.unlink(missing_ok=True)
+        raise
 
 
 def _extract_zip(zip_path: Path, target_dir: Path, label: str) -> None:
@@ -171,7 +185,21 @@ def _extract_zip(zip_path: Path, target_dir: Path, label: str) -> None:
         target_dir (Path): Directory where contents should be extracted.
     """
     logger.info(f"     ↳ 📦 Extracting {label} ...") 
-    subprocess.run(["unzip", "-q", str(zip_path), "-d", str(target_dir)], check=True)
+    # Extract into a temporary folder first, then move the content into place,
+    # so an interrupted extraction never leaves a half-installed repository.
+    tmp_dir = target_dir / ".pelican_extract_tmp"
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+    try:
+        subprocess.run(["unzip", "-q", str(zip_path), "-d", str(tmp_dir)], check=True)
+        for entry in tmp_dir.iterdir():
+            dest = target_dir / entry.name
+            if dest.is_dir():
+                shutil.rmtree(dest)
+            elif dest.exists():
+                dest.unlink()
+            shutil.move(str(entry), str(dest))
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
     logger.info(f"     ↳ {label} successfully extracted.")
     
 def _get_pelican_python_bin() -> str:
